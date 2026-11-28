@@ -1,25 +1,5 @@
 #! /bin/bash -e
 
-# Ensure project API endpoint is set
-if [[ -z "$PROJECT_API_ENDPOINT" ]]; then
-  echo "Project API endpoint not set"
-  exit 1
-fi
-
-# Retrieve token from file
-PRIVATE_TOKEN=$(cat ${DEPLOY_TOKEN_FILE})
-if [[ -z "$PRIVATE_TOKEN" ]]; then
-  echo "Private token not found"
-  exit 1
-fi
-
-# Retrieve pipeline id from original command
-PIPELINE_ID=${SSH_ORIGINAL_COMMAND}
-if [[ -z "$PIPELINE_ID" ]]; then
-  echo "Pipeline id not supplied"
-  exit 1
-fi
-
 # Determine the messenger base service name
 if [[ -f .systemd_messenger_basename ]]; then
   SYSTEMD_MESSENGER_BASENAME=$(cat .systemd_messenger_basename)
@@ -28,21 +8,45 @@ if [[ -z "$SYSTEMD_MESSENGER_BASENAME" ]]; then
   SYSTEMD_MESSENGER_BASENAME="${SYSTEMD_MESSENGER_BASENAME_DEFAULT}"
 fi
 
-# Retrieve the required artifacts
-JOB_INFO=$(curl -sS --header "PRIVATE-TOKEN: ${PRIVATE_TOKEN}" "${PROJECT_API_ENDPOINT}/pipelines/${PIPELINE_ID}/jobs")
-ASSET_JOB_ID=$(echo "${JOB_INFO}" | jq '.[] | select(.name == "build-assets" and .status == "success" and .artifacts_file != null) | .id')
-DEPLOY_BRANCH=$(echo "${JOB_INFO}" | jq -r '.[] | select(.name == "build-assets" and .status == "success" and .artifacts_file != null) | .ref')
+if [[ "${DOWNLOAD_ASSETS_FROM_CI}" = true ]] ; then
+  # Ensure project API endpoint is set
+  if [[ -z "$PROJECT_API_ENDPOINT" ]]; then
+    echo "Project API endpoint not set"
+    exit 1
+  fi
 
-if [[ -z "$ASSET_JOB_ID" ]]; then
-  echo "Required asset artifact not found in pipeline #${PIPELINE_ID}"
-  exit 1
+  # Retrieve token from file
+  PRIVATE_TOKEN=$(cat ${DEPLOY_TOKEN_FILE})
+  if [[ -z "${PRIVATE_TOKEN}" ]]; then
+    echo "Private token not found"
+    exit 1
+  fi
+
+  # Retrieve pipeline id from original command
+  PIPELINE_ID=${SSH_ORIGINAL_COMMAND}
+  if [[ -z "${PIPELINE_ID}" ]]; then
+    echo "Pipeline id not supplied"
+    exit 1
+  fi
+
+  # Retrieve the required artifacts
+  JOB_INFO=$(curl -sS --header "PRIVATE-TOKEN: ${PRIVATE_TOKEN}" "${PROJECT_API_ENDPOINT}/pipelines/${PIPELINE_ID}/jobs")
+  ASSET_JOB_ID=$(echo "${JOB_INFO}" | jq '.[] | select(.name == "build-assets" and .status == "success" and .artifacts_file != null) | .id')
+  DEPLOY_BRANCH=$(echo "${JOB_INFO}" | jq -r '.[] | select(.name == "build-assets" and .status == "success" and .artifacts_file != null) | .ref')
+
+  if [[ -z "${ASSET_JOB_ID}" ]]; then
+    echo "Required asset artifact not found in pipeline #${PIPELINE_ID}"
+    exit 1
+  fi
+
+  rm -rf ${DEPLOY_DIR}
+  mkdir ${DEPLOY_DIR}
+
+  echo "Downloading assets artifact for job #${ASSET_JOB_ID}..."
+  curl -sS --header "PRIVATE-TOKEN: ${PRIVATE_TOKEN}" "${PROJECT_API_ENDPOINT}/jobs/${ASSET_JOB_ID}/artifacts" > "${DEPLOY_DIR}/assets.zip"
 fi
 
-rm -rf ${DEPLOY_DIR}
-mkdir ${DEPLOY_DIR}
-
-echo "Downloading assets artifact for job #${ASSET_JOB_ID}..."
-curl -sS --header "PRIVATE-TOKEN: ${PRIVATE_TOKEN}" "${PROJECT_API_ENDPOINT}/jobs/${ASSET_JOB_ID}/artifacts" > "${DEPLOY_DIR}/assets.zip"
+post_asset_download_hook
 
 # Unzip artifacts
 unzip -q "${DEPLOY_DIR}/assets.zip" -d "${DEPLOY_DIR}"

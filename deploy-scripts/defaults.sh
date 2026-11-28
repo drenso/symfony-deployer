@@ -17,11 +17,16 @@ SYSTEMD_SERVICES=()
 SYSTEMD_MESSENGER_BASENAME_DEFAULT="symfony-messenger"
 MESSENGER_QUEUES=()
 
+DOWNLOAD_ASSETS_FROM_CI=true
 ASSET_PATHS=(
   "public/build"
 )
 
 RUN_BACK_ONLINE=true
+
+function post_asset_download_hook() {
+  echo "post_asset_download_hook - override to customize"
+}
 
 function pre_offline_hook() {
   echo "pre_offline_hook - override to customise"
