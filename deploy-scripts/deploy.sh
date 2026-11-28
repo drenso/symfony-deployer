@@ -49,7 +49,7 @@ fi
 post_asset_download_hook
 
 # Unzip artifacts
-unzip -q "${DEPLOY_DIR}/assets.zip" -d "${DEPLOY_DIR}"
+unzip -oq "${DEPLOY_DIR}/assets.zip" -d "${DEPLOY_DIR}"
 
 # Run pre deployment tasks
 console_www_data drenso:deployer:pre
