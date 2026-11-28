@@ -24,6 +24,8 @@ ASSET_PATHS=(
 
 RUN_BACK_ONLINE=true
 
+RUN_WITH_SUDO=true
+
 function post_asset_download_hook() {
   echo "post_asset_download_hook - override to customize"
 }
@@ -38,4 +40,24 @@ function pre_restore_hook() {
 
 function pre_remove_deploy_dir_hook() {
   echo "pre_remove_deploy_dir_hook - override to customise"
+}
+
+function systemctl_root() {
+  if [[ "${RUN_WITH_SUDO}" = true ]] ; then
+    echo "running systemctl ${@} as root"
+    sudo -n systemctl "${@}"
+  else
+    echo "running systemctl ${@}"
+    systemctl "${@}"
+  fi
+}
+
+function console_www_data() {
+  if [[ "${RUN_WITH_SUDO}" = true ]] ; then
+    echo "running console ${@} as www-data"
+    sudo -n -u www-data php bin/console "${@}"
+  else
+    echo "running console ${@}"
+    php bin/console "${@}"
+  fi
 }

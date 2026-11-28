@@ -52,7 +52,7 @@ post_asset_download_hook
 unzip -q "${DEPLOY_DIR}/assets.zip" -d "${DEPLOY_DIR}"
 
 # Run pre deployment tasks
-sudo -n -u www-data php bin/console drenso:deployer:pre
+console_www_data drenso:deployer:pre
 
 pre_offline_hook
 
@@ -63,18 +63,18 @@ touch ${DEPLOY_INDICATOR}
 # Stop the systemd services
 for service in "${SYSTEMD_SERVICES[@]}"; do
   echo "Stopping ${service}"
-  sudo -n systemctl stop "${service}"
+  systemctl_root stop "${service}"
 done
 
 # Stop the messenger queues
 for queue in "${MESSENGER_QUEUES[@]}"; do
   echo "Stopping ${SYSTEMD_MESSENGER_BASENAME}@${queue}"
-  sudo -n systemctl stop "${SYSTEMD_MESSENGER_BASENAME}@${queue}"
+  systemctl_root stop "${SYSTEMD_MESSENGER_BASENAME}@${queue}"
 done
 
 # Stop running workers
 if [[ "${STOP_RUNNING_MESSENGER_WORKERS}" = true ]] ; then
-  sudo -n -u www-data php bin/console messenger:stop-workers
+  console_www_data messenger:stop-workers
 fi
 
 # Pull the new data
@@ -110,26 +110,26 @@ composer dump-autoload --no-dev --classmap-authoritative
 composer symfony:dump-env
 
 # Clear cache
-sudo -n -u www-data php bin/console cache:clear
-sudo -n -u www-data php bin/console cache:pool:clear --all
-sudo -n -u www-data php bin/console cache:pool:prune
+console_www_data cache:clear
+console_www_data cache:pool:clear --all
+console_www_data cache:pool:prune
 
 # Install the assets from the used bundles
-sudo -n -u www-data php bin/console assets:install --symlink --relative
+console_www_data assets:install --symlink --relative
 
 # Execute migrations
-sudo -n -u www-data php bin/console doctrine:migrations:migrate -n -vv --query-time
+console_www_data doctrine:migrations:migrate -n -vv --query-time
 
 # Run post deployment tasks
-sudo -n -u www-data php bin/console drenso:deployer:post
+console_www_data drenso:deployer:post
 
 if [[ "${HAS_LATEX_PODMAN_SERVICE}" = true ]] ; then
   # Configure ACLs for the podman proxy user
-  sudo -n -u www-data php bin/console bobv:latex:configure-proxy-acls --output-only | xargs -L 1 -t sudo -n -u root
+  console_www_data bobv:latex:configure-proxy-acls --output-only | xargs -L 1 -t sudo -n -u root
 
   # Install the latest podman proxy and restart it
-  sudo -n systemctl start bobv-latex-podman-proxy-installer
-  sudo -n systemctl restart bobv-latex-podman-proxy
+  systemctl_root start bobv-latex-podman-proxy-installer
+  systemctl_root restart bobv-latex-podman-proxy
 fi
 
 pre_restore_hook
@@ -140,19 +140,19 @@ rm ${DEPLOY_INDICATOR}
 
 if [[ "${RUN_BACK_ONLINE}" = true ]] ; then
   # Run back online deployment tasks
-  sudo -n -u www-data php bin/console drenso:deployer:back-online
+  console_www_data drenso:deployer:back-online
 fi
 
 # Start the messenger queues
 for queue in "${MESSENGER_QUEUES[@]}"; do
   echo "Starting ${SYSTEMD_MESSENGER_BASENAME}@${queue}"
-  sudo -n systemctl start "${SYSTEMD_MESSENGER_BASENAME}@${queue}"
+  systemctl_root start "${SYSTEMD_MESSENGER_BASENAME}@${queue}"
 done
 
 # Start the systemd services
 for service in "${SYSTEMD_SERVICES[@]}"; do
   echo "Starting ${service}"
-  sudo -n systemctl start "${service}"
+  systemctl_root start "${service}"
 done
 
 if [[ "${HAS_LATEX_PODMAN_SERVICE}" = true ]] ; then
