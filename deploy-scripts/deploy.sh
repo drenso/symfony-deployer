@@ -11,21 +11,21 @@ fi
 if [[ "${DOWNLOAD_ASSETS_FROM_CI}" = true ]] ; then
   # Ensure project API endpoint is set
   if [[ -z "$PROJECT_API_ENDPOINT" ]]; then
-    echo "Project API endpoint not set"
+    echo "Project API endpoint not set" >&2
     exit 1
   fi
 
   # Retrieve token from file
   PRIVATE_TOKEN=$(cat ${DEPLOY_TOKEN_FILE})
   if [[ -z "${PRIVATE_TOKEN}" ]]; then
-    echo "Private token not found"
+    echo "Private token not found" >&2
     exit 1
   fi
 
   # Retrieve pipeline id from original command
   PIPELINE_ID=${SSH_ORIGINAL_COMMAND}
   if [[ -z "${PIPELINE_ID}" ]]; then
-    echo "Pipeline id not supplied"
+    echo "Pipeline id not supplied" >&2
     exit 1
   fi
 
@@ -35,14 +35,14 @@ if [[ "${DOWNLOAD_ASSETS_FROM_CI}" = true ]] ; then
   DEPLOY_BRANCH=$(echo "${JOB_INFO}" | jq -r '.[] | select(.name == "build-assets" and .status == "success" and .artifacts_file != null) | .ref')
 
   if [[ -z "${ASSET_JOB_ID}" ]]; then
-    echo "Required asset artifact not found in pipeline #${PIPELINE_ID}"
+    echo "Required asset artifact not found in pipeline #${PIPELINE_ID}" >&2
     exit 1
   fi
 
   rm -rf ${DEPLOY_DIR}
   mkdir ${DEPLOY_DIR}
 
-  echo "Downloading assets artifact for job #${ASSET_JOB_ID}..."
+  echo "Downloading assets artifact for job #${ASSET_JOB_ID}..." >&2
   curl -sS --header "PRIVATE-TOKEN: ${PRIVATE_TOKEN}" "${PROJECT_API_ENDPOINT}/jobs/${ASSET_JOB_ID}/artifacts" > "${DEPLOY_DIR}/assets.zip"
 fi
 
@@ -62,13 +62,13 @@ touch ${DEPLOY_INDICATOR}
 
 # Stop the systemd services
 for service in "${SYSTEMD_SERVICES[@]}"; do
-  echo "Stopping ${service}"
+  echo "Stopping ${service}" >&2
   systemctl_root stop "${service}"
 done
 
 # Stop the messenger queues
 for queue in "${MESSENGER_QUEUES[@]}"; do
-  echo "Stopping ${SYSTEMD_MESSENGER_BASENAME}@${queue}"
+  echo "Stopping ${SYSTEMD_MESSENGER_BASENAME}@${queue}" >&2
   systemctl_root stop "${SYSTEMD_MESSENGER_BASENAME}@${queue}"
 done
 
@@ -145,13 +145,13 @@ fi
 
 # Start the messenger queues
 for queue in "${MESSENGER_QUEUES[@]}"; do
-  echo "Starting ${SYSTEMD_MESSENGER_BASENAME}@${queue}"
+  echo "Starting ${SYSTEMD_MESSENGER_BASENAME}@${queue}" >&2
   systemctl_root start "${SYSTEMD_MESSENGER_BASENAME}@${queue}"
 done
 
 # Start the systemd services
 for service in "${SYSTEMD_SERVICES[@]}"; do
-  echo "Starting ${service}"
+  echo "Starting ${service}" >&2
   systemctl_root start "${service}"
 done
 
@@ -164,5 +164,5 @@ fi
 pre_remove_deploy_dir_hook
 
 # Remove deployment artifacts
-echo "Clearing deployment directory ${DEPLOY_DIR}"
+echo "Clearing deployment directory ${DEPLOY_DIR}" >&2
 rm -rf ${DEPLOY_DIR}
