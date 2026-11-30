@@ -125,7 +125,7 @@ console_www_data drenso:deployer:post
 
 if [[ "${HAS_LATEX_PODMAN_SERVICE}" = true ]] ; then
   # Configure ACLs for the podman proxy user
-  console_www_data bobv:latex:configure-proxy-acls --output-only | xargs -L 1 -t sudo -n -u root
+  { console_www_data bobv:latex:configure-proxy-acls --output-only; } | xargs -L 1 -t sudo -n -u root
 
   # Install the latest podman proxy and restart it
   systemctl_root start bobv-latex-podman-proxy-installer
