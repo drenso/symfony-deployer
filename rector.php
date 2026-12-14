@@ -10,4 +10,9 @@ return RectorConfig::configure()
   ->withPhpSets()
   ->withPreparedSets(
     typeDeclarations: true,
-  );
+  )
+  ->withSkip([
+    Rector\Php55\Rector\String_\StringClassNameToClassConstantRector::class => [
+      'config/**',
+    ],
+  ]);
